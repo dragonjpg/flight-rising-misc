@@ -5,7 +5,7 @@
 // @description based on a script by zombae (https://greasyfork.org/en/scripts/423730). adds next/previous buttons for each dropdown, the option to auto-scry on dropdown change, and a button to quickly copy a BBCode widget of the morphology image that links to its parameters.
 // @match       https://www1.flightrising.com/scrying/predict*
 // @grant       none
-// @version     1.1.0
+// @version     1.1.1
 // @license     MIT
 // @icon        https://www.google.com/s2/favicons?sz=64&domain=flightrising.com
 // ==/UserScript==
@@ -35,10 +35,6 @@
       padding: 0 0.1rem !important;
       border-radius: 1px;
       display: inline-flex;
-    }
-    .scry-options select[style*="none"] + [data-button-type],
-    .scry-options select[style*="none"] + [data-button-type] + [data-button-type] {
-      display: none;
     }
     [data-button-type="down"] span {
       transform: rotate(90deg)
@@ -113,24 +109,25 @@
     let selector = row.querySelectorAll('select');
 
     selector.forEach(selector => {
-          // add event listeners for changing the dropdown by manual selection so auto-scry can still occur w/o using the buttons
-          if (selector.getAttribute("name") != "breed") {
-            selector.addEventListener("change",(event) => {
-              if (autoScry() == true) {
-                predict();
-              }
+        // add event listeners for changing the dropdown by manual selection so auto-scry can still occur w/o using the buttons
+        if (selector.getAttribute("name") != "breed") {
+          selector.addEventListener("change",(event) => {
+            if (autoScry() == true) {
+              predict();
+            }
+          });
+        } else { // breed gets a special one where we must wait for the other onchange event to finish resetting the gene lists, then it will auto-scry
+          selector.addEventListener("change",(event) => {
+            $.when($(selector).trigger('change')).then(function(){
+              if (autoScry() == true) { predict() }
             });
-          } else { // breed gets a special one where we must wait for the other onchange event to finish resetting the gene lists, then it will auto-scry
-            selector.addEventListener("change",(event) => {
-              $.when($(selector).trigger('change')).then(function(){
-                if (autoScry() == true) { predict() }
-              });
-            });
-          }
-          // add next/prev buttons to each row
-          appendArrowButton( selector, false ); // up
-          appendArrowButton( selector, true ); // down
-      })
+          });
+        }
+    })
+
+    // add next/prev buttons to each row
+    appendArrowButton( selector[selector.length - 1], false ); // up
+    appendArrowButton( selector[selector.length - 1], true ); // down
   });
 
   // fn to create + append the buttons
@@ -141,10 +138,9 @@
     arrowBtn.setAttribute("data-button-type", down ? "down" : "up");
     arrowBtn.setAttribute("data-selector-id",selector.name)
     arrowBtn.classList = "beigebutton thingbutton"; // style it like other buttons :)
-
     // add a click event
     arrowBtn.addEventListener("click",function (e) {
-      changeDropdownValue(selector, down);
+      changeDropdownValue(selector.parentNode.querySelector('select:not([style*="none"]'), down);
     });
 
     // im putting the next/prev options next to eachother on the right because i like it better
